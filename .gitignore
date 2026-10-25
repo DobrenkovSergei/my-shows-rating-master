@@ -1,7 +1,7 @@
 .DS_Store
 
 .venv
-.env*
+.env
 .vscode
 
 celerybeat-schedule
