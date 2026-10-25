@@ -1,0 +1,16 @@
+* {
+	padding: 0;
+	margin: 0;
+}
+
+body {
+	font-family: Arial, sans-serif;
+	text-align: center;
+	padding-top: 50px;
+	background-image: url('/old/static/img/bg.jpg');
+}
+
+main {
+	background-color: aliceblue;
+	padding: 20px;
+}

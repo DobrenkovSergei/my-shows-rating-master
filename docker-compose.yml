@@ -1,0 +1,71 @@
+version: '3.8'
+
+services:
+  msr-db:
+    container_name: msr-db
+    image: postgres:13
+    env_file:
+      - ./.env
+    ports:
+      - 5432:5432
+    volumes:
+      - ./volumes/postgresql/data:/var/lib/postgresql/data:rw
+    restart: unless-stopped
+
+  msr-backend-1:
+    container_name: msr-backend-1
+    image: my-shows-rating-backend
+    build:
+      context: .
+    command: ["./start.sh"]
+    env_file:
+      - ./.env
+    ports:
+      - 8000:${PORT}
+    depends_on:
+      - msr-db
+    restart: unless-stopped
+
+  msr-backend-2:
+    container_name: msr-backend-2
+    image: my-shows-rating-backend
+    command: ["./start.sh"]
+    env_file:
+      - ./.env
+    ports:
+      - 8001:${PORT}
+    depends_on:
+      - msr-db
+    restart: unless-stopped
+
+  msr-frontend:
+    container_name: msr-frontend
+    image: my-shows-rating-frontend
+    build:
+      context: ./frontend
+      args:
+        API_BASE_URL: '${ORIGIN}:${PORT}'
+    env_file:
+      - ./.env
+    environment:
+      PORT: ${FRONTEND_PORT}
+    ports:
+      - 3000:3000
+    depends_on:
+      - msr-backend-1
+      - msr-backend-2
+    restart: unless-stopped
+
+  msr-nginx:
+    container_name: msr-nginx
+    image: nginx:1.21.3-alpine
+    env_file:
+      - ./.env
+    ports:
+      - 80:80
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf
+      - ./static:/app/static
+    depends_on:
+      - msr-frontend
+    restart: unless-stopped
