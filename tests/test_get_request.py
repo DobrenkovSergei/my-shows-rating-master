@@ -23,14 +23,14 @@ def test_get_series(prepare_series):
         assert series, "Список сериалов пуст"
 
     with allure.step("Проверяем наличие тестовых сериалов"):
-        response_text = str(series)
+        names = [item["name"] for item in series]
 
-        assert "Breakind Bad" in response_text, (
+        assert "Breakind Bad" in names, (
         "Сериал Breaking Bad не найден в ответе"
         )
-        assert "Серьёзный человек" in response_text, (
+        assert "Серьёзный человек" in names, (
         "Сериал «Серьёзный человек» не найден в ответе"
         )
-        assert "Трудности ассимиляции" in response_text, (
+        assert "Трудности ассимиляции" in names, (
         "Сериал «Трудности ассимиляции» не найден в ответе"
         )
