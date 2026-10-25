@@ -4,6 +4,10 @@
 .env
 .vscode
 
+# Allure test results and reports:
+allure-results/
+allure-report/
+
 celerybeat-schedule
 celerybeat.pid
 
