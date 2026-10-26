@@ -1,21 +1,21 @@
-.DS_Store
-
+# Виртуальное окружение
 .venv
+
+# Файлы, созданные Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.db
+*.sqlite3
+
+# Файлы созданные IDE
+.idea/
+.vscode/
+
+# Переменная окружения
 .env
-.vscode
 
-# Allure test results and reports:
-allure-results/
-allure-report/
-
-celerybeat-schedule
-celerybeat.pid
-
-__pycache__
-/volumes
-/config
-/logs
-/postgres
-
-/*.json
-.pytest_cache
+# Дирректория с результатами прогонов тестов
+allure-report
+allure-results
