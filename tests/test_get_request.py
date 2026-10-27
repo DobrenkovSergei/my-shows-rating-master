@@ -3,12 +3,24 @@ import allure
 import pytest
 import psycopg
 import os
+from jsonschema import validate
+
+from helpers.file_helpers import load_yaml
 
 from config.api_config import BASE_URL
 
+@pytest.mark.parametrize(
+    "prepare_series",
+    ["series_0.sql", "series_1.sql", "series_3.sql"],
+    indirect=True,
+    ids=["zero-series", "one-series", "three-series"]
+    )
+
 @allure.suite("Тесты сериалов")
+@allure.feature("Получение списка сериалов")
 @allure.title("Получение списка сериалов")
 def test_get_series(prepare_series):
+    expected_count = prepare_series
 
     with allure.step("Отправляем GET-запрос на получение сериалов"):
         response = requests.get(
@@ -20,22 +32,15 @@ def test_get_series(prepare_series):
             f"Ошибка получения списка сериалов: {response.text}"
         )
 
-    with allure.step("Получаем список сериалов из ответа"):
-        series = response.json()
-        assert series, "Список сериалов пуст"
+    with allure.step("Проверяем количество сериалов в ответе"):
+        body = response.json()
+        assert len(body) == expected_count
 
-    with allure.step("Проверяем наличие тестовых сериалов"):
-        names = [item["name"] for item in series]
+    with allure.step("Загрузка YAML-схемы"):
+        template = load_yaml("series_get.yml")
+    with allure.step("Проверяем JSON-ответ по YAML-схеме"):
+        validate(instance=body, schema=template)
 
-        assert "Breakind Bad" in names, (
-        "Сериал Breaking Bad не найден в ответе"
-        )
-        assert "Серьёзный человек" in names, (
-        "Сериал «Серьёзный человек» не найден в ответе"
-        )
-        assert "Трудности ассимиляции" in names, (
-        "Сериал «Трудности ассимиляции» не найден в ответе"
-        )
 
 
 @pytest.mark.parametrize(
@@ -56,20 +61,20 @@ def test_get_series(prepare_series):
     ],
 )
 @allure.suite("Тесты сериалов")
+@allure.feature("Обновление сериалов")
 @allure.title("Изменение поля сериала: {field}")
 def test_update_series_field(prepare_series_for_update, field, new_value):
     series_id = prepare_series_for_update
 
-    # Исходные данные тестового сериала
-    payload = {
-        "name": "Тестовый сериал",
-        "photo": "https://example.com/series.jpg",
-        "rating": 5,
-        "status": "watching",
-        "review": "Исходный отзыв",
-    }
-    # Меняем только одно поле в текущем тест-кейсе
-    payload[field] = new_value
+    with allure.step("Подготавливаем исходные данные сериала"):
+        payload = {
+            "name": "Тестовый сериал",
+            "photo": "https://example.com/series.jpg",
+            "rating": 5,
+            "status": "watching",
+            "review": "Исходный отзыв",
+        }
+        payload[field] = new_value
 
     with allure.step(f"Отправляем PUT-запрос, изменяя поле {field}"):
         response = requests.put(
@@ -93,28 +98,34 @@ def test_update_series_field(prepare_series_for_update, field, new_value):
                 password=os.getenv("DB_PASSWORD"),
         ) as connection:
             with connection.cursor() as cursor:
-                cursor.execute(
-                    """
-                    SELECT name, photo, rating, status, review
-                    FROM series
-                    WHERE id = %s
-                    """,
-                    (series_id,),
-                )
+                with allure.step(
+                        f"Получаем из БД сериал с id={series_id}"
+                ):
+                    cursor.execute(
+                        """
+                        SELECT name, photo, rating, status, review
+                        FROM series
+                        WHERE id = %s
+                        """,
+                        (series_id,),
+                    )
+                    row = cursor.fetchone()
 
-                row = cursor.fetchone()
+                with allure.step("Проверяем наличие сериала в БД"):
+                    assert row is not None, (
+                        f"Сериал с id={series_id} не найден в базе"
+                    )
 
-                assert row is not None, (
-                    f"Сериал с id={series_id} не найден в базе"
-                )
-
-                actual_values = {
-                    "name": row[0],
-                    "photo": row[1],
-                    "rating": row[2],
-                    "status": row[3],
-                    "review": row[4],
-                }
+                with allure.step(
+                        f"Проверяем обновление поля {field} в БД"
+                ):
+                    actual_values = {
+                        "name": row[0],
+                        "photo": row[1],
+                        "rating": row[2],
+                        "status": row[3],
+                        "review": row[4],
+                    }
 
                 assert actual_values[field] == new_value, (
                     f"Поле {field} не обновилось. "
