@@ -1,0 +1,84 @@
+
+services:
+  # ============================================
+  # ПРИЛОЖЕНИЕ (эта часть дана готовой)
+  # ============================================
+
+  msr-db:
+    container_name: msr-db
+    image: postgres:13-alpine
+    env_file:
+      - .env
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d my-shows-rating"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - test-network
+
+  msr-backend:
+    container_name: msr-backend
+    image: gitlab.qa.studio:5050/manual-qa/my-shows-rating/backend:v1.0.0
+    env_file:
+      - .env
+    ports:
+      - "8001:${PORT}"
+    depends_on:
+      msr-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:${PORT}/api/v1/series"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - test-network
+
+  # ============================================
+  # ТЕСТЫ (эту часть тебе нужно написать самостоятельно)
+  # ============================================
+
+  # TODO: Добавь сервис api-tests ниже
+  # Подсказки:
+  # - Используй build: ../my-shows-api-tests (путь к папке с Dockerfile)
+  # - Добавь depends_on с condition: service_healthy для msr-backend
+  # - Настройте environment с переменными для подключения к API и БД (при их наличии)
+  # - Подключись к сети test-network
+
+  api-tests:
+    container_name: api-tests
+
+    # TODO: Укажите способ сборки образа
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+
+    # TODO: Укажите зависимость от msr-backend с ожиданием healthcheck
+    depends_on:
+      msr-backend:
+        condition: service_healthy
+
+    # TODO: Настройте environment с переменными для подключения к API и БД (при их наличии)
+    environment:
+      BASE_URL: http://msr-backend:8000/api/v1
+      DB_HOST: msr-db
+      DB_PORT: "5432"
+      DB_NAME: my-shows-rating
+      DB_USER: postgres
+      DB_PASSWORD: "123456"
+
+    volumes:
+      - ./allure-results:/app/allure-results
+    command: [ "pytest", "-v", "--alluredir=/app/allure-results" ]
+    networks:
+      - test-network
+
+networks:
+  test-network:
+    driver: bridge
+
